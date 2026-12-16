@@ -641,10 +641,10 @@
     }).setView(NAYPYITAW_CENTER, 13);
 
     // Light, soft CartoDB Positron tile layer (clean & minimal)
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      maxZoom: 19
-    }).addTo(map);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '© OpenStreetMap'
+}).addTo(map);
 
     // Put zoom control in bottom-right above timeline
     L.control.zoom({ position: "topright" }).addTo(map);
