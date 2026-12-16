@@ -1,0 +1,28 @@
+{
+  "herPlace": {
+    "id": "her-place-fixed",
+    "isSpecial": true,
+    "lat": 19.7725,
+    "lng": 96.0850,
+    "title": "Her Place ♡",
+    "date": "2026-11-01",
+    "time": "20:00",
+    "text": "...",
+    "intimateCount": 3,
+    "privateNotes": "...",
+    "photos": ["data:image/jpeg;base64,..."]
+  },
+  "memories": [
+    {
+      "id": "mem-1730800000",
+      "isSpecial": false,
+      "lat": 19.7540,
+      "lng": 96.0740,
+      "title": "Our First November Walk",
+      "date": "2026-11-05",
+      "time": "17:30",
+      "text": "...",
+      "photos": ["data:image/jpeg;base64,..."]
+    }
+  ]
+}
