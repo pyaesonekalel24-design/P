@@ -511,6 +511,10 @@
         <button class="close-btn" id="closeModalBtn">✕</button>
       </div>
 
+      <div id="modalCoords" style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 12px; font-weight: 700;">
+        📍 Coordinates: 19.7633° N, 96.0785° E
+      </div>
+      
       <form id="memoryForm">
         <div class="form-group">
           <label>Place / Memory Title</label>
@@ -658,13 +662,32 @@
     });
 
     // Click on map to add a new memory pin!
+   let previewMarker = null;
+
+    function clearPreviewMarker() {
+      if (previewMarker) {
+        markerLayer.removeLayer(previewMarker);
+        previewMarker = null;
+      }
+    }
+
+    // Click on map to place a pin, show its coordinates, and open the memory card
     map.on("click", (e) => {
+      const { lat, lng } = e.latlng;
       const selectedDate = getSliderDateString();
+
+      // Update top-right HUD and show a temporary pin at the exact clicked spot
+      document.getElementById("coordsDisplay").textContent =
+        `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E`;
+
+      clearPreviewMarker();
+      previewMarker = L.marker([lat, lng], { icon: createCuteIcon(false) }).addTo(markerLayer);
+
       openModal({
         id: null, // null means new pin
         isSpecial: false,
-        lat: e.latlng.lat,
-        lng: e.latlng.lng,
+        lat,
+        lng,
         title: "",
         date: selectedDate,
         time: "18:00",
@@ -676,12 +699,12 @@
     /* =================================================================
        4. RENDER CUSTOM CUTE MARKERS ON MAP
        ================================================================= */
-    function createCuteIcon(isSpecial) {
+  function createCuteIcon(isSpecial) {
       return L.divIcon({
         className: "", // Remove default Leaflet square box
         html: isSpecial
           ? `<div class="cute-pin her-place-pin"><span>🏡</span></div>`
-          : `<div class="cute-pin"><span>💗</span></div>`,
+          : `<div class="cute-pin"><span>📍</span></div>`,
         iconSize: isSpecial ? [44, 44] : [38, 38],
         iconAnchor: isSpecial ? [22, 44] : [19, 38]
       });
