@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Our Little Naypyitaw ♡ Memory Map</title>
+
+  <!-- Leaflet.js CSS (2D Map Library) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  
+  <!-- Google Fonts for a soft, romantic aesthetic -->
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* =========================================
+       1. PASTEL THEME VARIABLES & RESET
+       ========================================= */
+    :root {
+      --bg-cream: #FFFDF9;
+      --pink-soft: #FFE4EC;
+      --pink-primary: #FF8FA3;
+      --pink-hover: #FF758F;
+      --lavender-soft: #F3E8FF;
+      --lavender-accent: #C084FC;
+      --text-main: #4A3B47;
+      --text-muted: #8E7A89;
+      --shadow-soft: 0 10px 30px rgba(255, 143, 163, 0.22);
+      --radius-lg: 24px;
+      --radius-md: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Nunito', sans-serif;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-cream);
+      color: var(--text-main);
+    }
+
+    /* =========================================
+       2. FULL-SCREEN MAP & SOFT OVERLAYS
+       ========================================= */
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* Soft dreamy tint over map tiles */
+    .leaflet-tile-pane {
+      filter: sepia(8%) saturate(110%) brightness(102%);
+    }
+
+    /* Top Floating Header */
+    .top-bar {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      right: 20px;
+      z-index: 1000;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none; /* Let clicks pass through to map */
+    }
+
+    .brand-pill, .hud-pill {
+      background: rgba(255, 253, 249, 0.92);
+      backdrop-filter: blur(8px);
+      padding: 12px 20px;
+      border-radius: 50px;
+      box-shadow: var(--shadow-soft);
+      border: 2px solid var(--pink-soft);
+      pointer-events: auto;
+    }
+
+    .brand-pill h1 {
+      font-family: 'Quicksand', sans-serif;
+      font-size: 1.15rem;
+      color: var(--pink-hover);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-pill p {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Coordinates & Cute Compass */
+    .hud-pill {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .compass {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--lavender-soft);
+      border: 2px solid var(--lavender-accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--lavender-accent);
+      font-size: 0.75rem;
+      position: relative;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+    }
+
+    .compass::after {
+      content: "▲";
+      position: absolute;
+      top: -6px;
+      font-size: 8px;
+      color: var(--pink-primary);
+    }
+
+    /* =========================================
+       3. CUSTOM CUTE MAP PINS
+       ========================================= */
+    .cute-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      background: var(--pink-primary);
+      border: 3px solid #FFF;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      box-shadow: 0 6px 15px rgba(255, 117, 143, 0.45);
+      transition: transform 0.2s ease;
+    }
+
+    .cute-pin:hover {
+      transform: rotate(-45deg) scale(1.15);
+    }
+
+    .cute-pin span {
+      transform: rotate(45deg);
+      font-size: 16px;
+    }
+
+    /* Special "Her Place" Pin */
+    .her-place-pin {
+      background: linear-gradient(135deg, #C084FC, #FF8FA3);
+      width: 44px;
+      height: 44px;
+      box-shadow: 0 0 0 6px rgba(192, 132, 252, 0.25), 0 8px 20px rgba(192, 132, 252, 0.5);
+    }
+
+    /* =========================================
+       4. FLOATING MEMORY CARD MODAL
+       ========================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(74, 59, 71, 0.25);
+      backdrop-filter: blur(4px);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+      animation: fadeIn 0.25s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .memory-card {
+      background: var(--bg-cream);
+      width: 100%;
+      max-width: 440px;
+      max-height: 88vh;
+      overflow-y: auto;
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(74, 59, 71, 0.18);
+      border: 3px solid var(--pink-soft);
+      position: relative;
+    }
+
+    .memory-card.special-card {
+      border-color: var(--lavender-accent);
+      background: linear-gradient(180deg, #FAF5FF 0%, #FFFDF9 35%);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .card-badge {
+      background: var(--pink-soft);
+      color: var(--pink-hover);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .special-card .card-badge {
+      background: var(--lavender-soft);
+      color: #9333EA;
+    }
+
+    .close-btn {
+      background: var(--pink-soft);
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      color: var(--pink-hover);
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .form-row .form-group {
+      flex: 1;
+    }
+
+    input[type="text"],
+    input[type="date"],
+    input[type="time"],
+    input[type="number"],
+    textarea {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      border: 2px solid var(--pink-soft);
+      background: #FFF;
+      color: var(--text-main);
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus, textarea:focus {
+      border-color: var(--pink-primary);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+
+    /* Special Section for "Her Place" */
+    .special-fields {
+      background: var(--lavender-soft);
+      padding: 14px;
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
+      border: 1px dashed var(--lavender-accent);
+    }
+
+    .special-fields input, .special-fields textarea {
+      border-color: #E9D5FF;
+    }
+
+    /* Photo Upload & Gallery */
+    .photo-upload-box {
+      border: 2px dashed var(--pink-primary);
+      background: var(--pink-soft);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: var(--pink-hover);
+      font-weight: 600;
+      transition: 0.2s;
+    }
+
+    .photo-upload-box:hover {
+      background: #FFD6E2;
+    }
+
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .photo-item {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid var(--pink-soft);
+    }
+
+    .photo-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .remove-photo {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      background: rgba(255, 255, 255, 0.9);
+      border: none;
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      font-size: 12px;
+      color: #E11D48;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    /* Action Buttons */
+    .card-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 50px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.2s;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-save {
+      background: var(--pink-primary);
+      color: white;
+      box-shadow: 0 4px 14px rgba(255, 143, 163, 0.4);
+    }
+
+    .btn-save:hover {
+      background: var(--pink-hover);
+    }
+
+    .btn-delete {
+      background: #FFE4E6;
+      color: #E11D48;
+      max-width: 110px;
+    }
+
+    /* =========================================
+       5. BOTTOM TIMELINE BAR
+       ========================================= */
+    .timeline-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 40px);
+      max-width: 680px;
+      background: rgba(255, 253, 249, 0.95);
+      backdrop-filter: blur(10px);
+      padding: 14px 22px;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-soft);
+      border: 2px solid var(--pink-soft);
+      z-index: 1000;
+    }
+
+    .timeline-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+    }
+
+    .selected-date-badge {
+      background: var(--pink-primary);
+      color: white;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-weight: 700;
+    }
+
+    .show-all-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 10px;
+      background: var(--pink-soft);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--pink-hover);
+      border: 3px solid white;
+      box-shadow: 0 2px 8px rgba(255, 117, 143, 0.5);
+      cursor: pointer;
+    }
+
+    .timeline-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP FLOATING HUD -->
+  <div class="top-bar">
+    <div class="brand-pill">
+      <h1>♡ Our Little Naypyitaw</h1>
+      <p>Click anywhere on the map to save a date memory</p>
+    </div>
+
+    <div class="hud-pill">
+      <div id="coordsDisplay">19.7633° N, 96.0785° E</div>
+      <div class="compass" title="North">N</div>
+    </div>
+  </div>
+
+  <!-- 2D LEAFLET MAP CONTAINER -->
+  <div id="map"></div>
+
+  <!-- BOTTOM TIMELINE FILTER BAR -->
+  <div class="timeline-bar">
+    <div class="timeline-header">
+      <div>
+        <span>Timeline: </span>
+        <span class="selected-date-badge" id="selectedDateLabel">All Memories</span>
+      </div>
+      <label class="show-all-toggle">
+        <input type="checkbox" id="showAllCheckbox" checked />
+        Show all dates
+      </label>
+    </div>
+
+    <input type="range" id="timelineSlider" min="0" value="0" />
+    
+    <div class="timeline-labels">
+      <span>1 Nov 2026</span>
+      <span id="maxDateLabel">Today</span>
+    </div>
+  </div>
+
+  <!-- FLOATING MEMORY CARD MODAL -->
+  <div class="modal-backdrop" id="memoryModal">
+    <div class="memory-card" id="memoryCardBox">
+      <div class="card-header">
+        <span class="card-badge" id="cardBadge">♡ Date Memory</span>
+        <button class="close-btn" id="closeModalBtn">✕</button>
+      </div>
+
+      <form id="memoryForm">
+        <div class="form-group">
+          <label>Place / Memory Title</label>
+          <input type="text" id="memTitle" placeholder="e.g., Sunset coffee by Junction Centre..." required />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Date</label>
+            <input type="date" id="memDate" required />
+          </div>
+          <div class="form-group">
+            <label>Time</label>
+            <input type="time" id="memTime" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Our Story</label>
+          <textarea id="memText" placeholder="Write what made this moment special..."></textarea>
+        </div>
+
+        <!-- EXTRA FIELDS ONLY FOR "HER PLACE" -->
+        <div class="special-fields" id="specialFields" style="display: none;">
+          <div class="form-group">
+            <label>💜 Intimate Times Together (Count)</label>
+            <input type="number" id="intimateCount" min="0" value="0" />
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label>🔒 Private Notes (Just for us)</label>
+            <textarea id="privateNotes" placeholder="Sweet private thoughts & memories here..."></textarea>
+          </div>
+        </div>
+
+        <!-- PHOTO UPLOAD (1-3 PHOTOS) -->
+        <div class="form-group">
+          <label>Cute Photos (Up to 3)</label>
+          <div class="photo-upload-box" onclick="document.getElementById('photoInput').click()">
+            📸 Click to add photos (max 3)
+          </div>
+          <input type="file" id="photoInput" accept="image/*" multiple style="display: none;" />
+          <div class="photo-grid" id="photoPreviewGrid"></div>
+        </div>
+
+        <div class="card-actions">
+          <button type="submit" class="btn btn-save">Save Memory ♡</button>
+          <button type="button" class="btn btn-delete" id="deleteBtn">Delete</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Leaflet.js Script -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    /* =================================================================
+       1. CLEAN DATA STRUCTURE & INITIALIZATION
+       (Designed so you can easily swap localStorage for a backend API later)
+       ================================================================= */
+    const STORAGE_KEY = "naypyitaw_couple_memories_v1";
+    const START_DATE = new Date("2026-11-01T00:00:00");
+    
+    // Default Naypyitaw Center Coordinates
+    const NAYPYITAW_CENTER = [19.7633, 96.0785];
+
+    // App State
+    let appData = {
+      herPlace: {
+        id: "her-place-fixed",
+        isSpecial: true,
+        lat: 19.7725, // Slightly north in Naypyitaw (you can move it in code anytime)
+        lng: 96.0850,
+        title: "Her Place ♡",
+        date: "2026-11-01",
+        time: "20:00",
+        text: "Our cozy safe haven away from the world.",
+        intimateCount: 3,
+        privateNotes: "Movie nights, warm hugs, and late-night talks.",
+        photos: []
+      },
+      memories: []
+    };
+
+    let activeMemory = null; // Currently editing/creating memory object
+    let tempPhotos = [];     // Base64 strings for current modal
+    let markerLayer = L.layerGroup();
+
+    /* =================================================================
+       2. LOAD & SAVE TO LOCALSTORAGE
+       ================================================================= */
+    function loadData() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        appData = JSON.parse(saved);
+      } else {
+        // Starter sample memory so the map looks cute right away!
+        appData.memories = [
+          {
+            id: "mem-" + Date.now(),
+            isSpecial: false,
+            lat: 19.7540,
+            lng: 96.0740,
+            title: "Our First November Walk 🌸",
+            date: "2026-11-05",
+            time: "17:30",
+            text: "Evening breeze, iced lattes, and laughing until dark.",
+            photos: []
+          }
+        ];
+        saveData();
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      } catch (e) {
+        alert("Storage full! Try uploading smaller photos (localStorage has a ~5MB browser limit).");
+      }
+    }
+
+    /* =================================================================
+       3. INITIALIZE 2D LEAFLET MAP
+       ================================================================= */
+    const map = L.map("map", {
+      zoomControl: false // We'll keep UI super clean
+    }).setView(NAYPYITAW_CENTER, 13);
+
+    // Light, soft CartoDB Positron tile layer (clean & minimal)
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      maxZoom: 19
+    }).addTo(map);
+
+    // Put zoom control in bottom-right above timeline
+    L.control.zoom({ position: "topright" }).addTo(map);
+    markerLayer.addTo(map);
+
+    // Update live coordinates HUD when moving mouse or panning
+    map.on("mousemove", (e) => {
+      const { lat, lng } = e.latlng;
+      document.getElementById("coordsDisplay").textContent = 
+        `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E`;
+    });
+
+    // Click on map to add a new memory pin!
+    map.on("click", (e) => {
+      const selectedDate = getSliderDateString();
+      openModal({
+        id: null, // null means new pin
+        isSpecial: false,
+        lat: e.latlng.lat,
+        lng: e.latlng.lng,
+        title: "",
+        date: selectedDate,
+        time: "18:00",
+        text: "",
+        photos: []
+      });
+    });
+
+    /* =================================================================
+       4. RENDER CUSTOM CUTE MARKERS ON MAP
+       ================================================================= */
+    function createCuteIcon(isSpecial) {
+      return L.divIcon({
+        className: "", // Remove default Leaflet square box
+        html: isSpecial
+          ? `<div class="cute-pin her-place-pin"><span>🏡</span></div>`
+          : `<div class="cute-pin"><span>💗</span></div>`,
+        iconSize: isSpecial ? [44, 44] : [38, 38],
+        iconAnchor: isSpecial ? [22, 44] : [19, 38]
+      });
+    }
+
+    function renderMarkers() {
+      markerLayer.clearLayers();
+
+      const showAll = document.getElementById("showAllCheckbox").checked;
+      const filterDate = getSliderDateString();
+
+      // 1. Always render special "Her Place" pin (never deleted, always accessible)
+      const herMarker = L.marker([appData.herPlace.lat, appData.herPlace.lng], {
+        icon: createCuteIcon(true)
+      });
+      herMarker.on("click", () => openModal(appData.herPlace));
+      herMarker.addTo(markerLayer);
+
+      // 2. Render regular date memories (filtered by timeline if unchecked)
+      appData.memories.forEach((mem) => {
+        if (showAll || mem.date === filterDate) {
+          const marker = L.marker([mem.lat, mem.lng], {
+            icon: createCuteIcon(false)
+          });
+          marker.on("click", () => openModal(mem));
+          marker.addTo(markerLayer);
+        }
+      });
+    }
+
+    /* =================================================================
+       5. TIMELINE SLIDER LOGIC (FROM 1 NOV 2026)
+       ================================================================= */
+    const slider = document.getElementById("timelineSlider");
+    const dateLabel = document.getElementById("selectedDateLabel");
+    const showAllCheckbox = document.getElementById("showAllCheckbox");
+
+    function setupTimeline() {
+      const today = new Date();
+      // Ensure at least 60 days range if system clock is close to Nov 1, 2026
+      const diffTime = Math.max(today - START_DATE, 60 * 24 * 60 * 60 * 1000);
+      const totalDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+      slider.max = totalDays;
+      slider.value = totalDays;
+
+      const maxDate = new Date(START_DATE);
+      maxDate.setDate(START_DATE.getDate() + totalDays);
+      document.getElementById("maxDateLabel").textContent = formatDisplayDate(maxDate);
+      updateTimelineUI();
+    }
+
+    function getSliderDateString() {
+      const daysToAdd = parseInt(slider.value, 10);
+      const d = new Date(START_DATE);
+      d.setDate(START_DATE.getDate() + daysToAdd);
+      return d.toISOString().split("T")[0]; // YYYY-MM-DD
+    }
+
+    function formatDisplayDate(dateObj) {
+      return dateObj.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      });
+    }
+
+    function updateTimelineUI() {
+      if (showAllCheckbox.checked) {
+        dateLabel.textContent = "All Memories ♡";
+      } else {
+        const d = new Date(getSliderDateString() + "T00:00:00");
+        dateLabel.textContent = formatDisplayDate(d);
+      }
+      renderMarkers();
+    }
+
+    slider.addEventListener("input", () => {
+      // Automatically switch to single-day filter when user drags the timeline
+      showAllCheckbox.checked = false;
+      updateTimelineUI();
+    });
+
+    showAllCheckbox.addEventListener("change", updateTimelineUI);
+
+    /* =================================================================
+       6. MEMORY CARD MODAL & PHOTO COMPRESSION (BASE64)
+       ================================================================= */
+    const modal = document.getElementById("memoryModal");
+    const cardBox = document.getElementById("memoryCardBox");
+    const specialFields = document.getElementById("specialFields");
+    const deleteBtn = document.getElementById("deleteBtn");
+
+    function openModal(memoryObj) {
+      activeMemory = memoryObj;
+      tempPhotos = [...(memoryObj.photos || [])];
+
+      // Populate fields
+      document.getElementById("memTitle").value = memoryObj.title || "";
+      document.getElementById("memDate").value = memoryObj.date || getSliderDateString();
+      document.getElementById("memTime").value = memoryObj.time || "18:00";
+      document.getElementById("memText").value = memoryObj.text || "";
+
+      // Handle Special "Her Place" vs Regular Memory
+      if (memoryObj.isSpecial) {
+        cardBox.classList.add("special-card");
+        document.getElementById("cardBadge").textContent = "🏡 Special Fixed Place";
+        specialFields.style.display = "block";
+        document.getElementById("intimateCount").value = memoryObj.intimateCount || 0;
+        document.getElementById("privateNotes").value = memoryObj.privateNotes || "";
+        deleteBtn.style.display = "none"; // Cannot delete "Her Place"!
+      } else {
+        cardBox.classList.remove("special-card");
+        document.getElementById("cardBadge").textContent = memoryObj.id ? "♡ Saved Memory" : "✨ New Date Pin";
+        specialFields.style.display = "none";
+        deleteBtn.style.display = memoryObj.id ? "block" : "none";
+      }
+
+      renderPhotoPreviews();
+      modal.classList.add("active");
+    }
+
+    function closeModal() {
+      modal.classList.remove("active");
+      activeMemory = null;
+    }
+
+    document.getElementById("closeModalBtn").addEventListener("click", closeModal);
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    // Resize & compress uploaded images so localStorage doesn't fill up quickly
+    function compressImageToBase64(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            const MAX_WIDTH = 600;
+            const scale = Math.min(1, MAX_WIDTH / img.width);
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.75));
+          };
+          img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById("photoInput").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files);
+      for (const file of files) {
+        if (tempPhotos.length >= 3) {
+          alert("You can upload up to 3 cute photos per memory!");
+          break;
+        }
+        const base64 = await compressImageToBase64(file);
+        tempPhotos.push(base64);
+      }
+      e.target.value = ""; // Reset file input
+      renderPhotoPreviews();
+    });
+
+    function renderPhotoPreviews() {
+      const grid = document.getElementById("photoPreviewGrid");
+      grid.innerHTML = "";
+      tempPhotos.forEach((src, index) => {
+        const div = document.createElement("div");
+        div.className = "photo-item";
+        div.innerHTML = `
+          <img src="${src}" alt="Memory photo" />
+          <button type="button" class="remove-photo" onclick="removePhoto(${index})">✕</button>
+        `;
+        grid.appendChild(div);
+      });
+    }
+
+    window.removePhoto = function(index) {
+      tempPhotos.splice(index, 1);
+      renderPhotoPreviews();
+    };
+
+    // Save Form Submission
+    document.getElementById("memoryForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+
+      const updatedFields = {
+        title: document.getElementById("memTitle").value.trim(),
+        date: document.getElementById("memDate").value,
+        time: document.getElementById("memTime").value,
+        text: document.getElementById("memText").value.trim(),
+        photos: tempPhotos
+      };
+
+      if (activeMemory.isSpecial) {
+        // Update "Her Place"
+        appData.herPlace = {
+          ...appData.herPlace,
+          ...updatedFields,
+          intimateCount: parseInt(document.getElementById("intimateCount").value, 10) || 0,
+          privateNotes: document.getElementById("privateNotes").value.trim()
+        };
+      } else if (activeMemory.id) {
+        // Update existing pin
+        const idx = appData.memories.findIndex((m) => m.id === activeMemory.id);
+        if (idx !== -1) {
+          appData.memories[idx] = { ...appData.memories[idx], ...updatedFields };
+        }
+      } else {
+        // Create new pin
+        appData.memories.push({
+          id: "mem-" + Date.now(),
+          isSpecial: false,
+          lat: activeMemory.lat,
+          lng: activeMemory.lng,
+          ...updatedFields
+        });
+      }
+
+      saveData();
+      renderMarkers();
+      closeModal();
+    });
+
+    // Delete Memory Pin
+    deleteBtn.addEventListener("click", () => {
+      if (!activeMemory || activeMemory.isSpecial) return;
+      if (confirm("Delete this memory pin?")) {
+        appData.memories = appData.memories.filter((m) => m.id !== activeMemory.id);
+        saveData();
+        renderMarkers();
+        closeModal();
+      }
+    });
+
+    /* =================================================================
+       7. START THE APP
+       ================================================================= */
+    loadData();
+    setupTimeline();
+  </script>
+</body>
+</html>
